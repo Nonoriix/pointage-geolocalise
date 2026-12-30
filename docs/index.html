@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Démo interactive du pointage géolocalisé : pointez côté employé, le tableau de bord se met à jour.">
+<title>Pointage géolocalisé - démo interactive</title>
+<link rel="icon" href="demo/logo.svg" type="image/svg+xml">
+<style>
+:root { --encre: #12263f; --bleu: #1d5fa8; --fond: #eef2f7; --papier: #fff; --trait: #cbd5e1; --doux: #4a5b70; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); line-height: 1.5;
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 1440px; margin: 0 auto; padding: 24px 24px 40px; }
+.entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; }
+h1 { margin: 0; font-size: 1.7rem; line-height: 1.2; text-wrap: balance; }
+a { color: var(--bleu); font-weight: 600; }
+.intro { max-width: 72ch; margin: 8px 0 20px; }
+.reglages { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 20px; }
+fieldset { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 0; margin: 0; padding: 0; }
+legend { float: left; padding: 0; margin-right: 12px; font-weight: 600; }
+fieldset label { position: relative; }
+fieldset input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+fieldset span { display: block; padding: 9px 14px; border: 1px solid var(--trait); border-radius: 6px; background: var(--papier); }
+fieldset input:checked + span { background: var(--encre); border-color: var(--encre); color: #fff; }
+fieldset input:focus-visible + span, button:focus-visible, a:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+button { font: inherit; font-weight: 600; padding: 9px 14px; border: 0; background: none; color: var(--bleu);
+  cursor: pointer; text-decoration: underline; }
+.ecrans { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; }
+h2 { margin: 0 0 8px; font-size: 1.05rem; }
+h2 small { font-weight: 400; color: var(--doux); }
+iframe { display: block; width: 100%; height: 700px; border: 1px solid var(--trait); border-radius: 12px; background: var(--fond); }
+footer { margin-top: 24px; max-width: 80ch; color: var(--doux); font-size: 0.92rem; }
+@media (max-width: 960px) { main { padding: 20px 16px 32px; } .ecrans { grid-template-columns: minmax(0, 1fr); } iframe { height: 620px; } }
+</style>
+<script src="demo/api-simulee.js"></script>
+</head>
+<body>
+<main>
+  <div class="entete">
+    <h1>Pointage géolocalisé</h1>
+    <a href="https://github.com/Nonoriix/pointage-geolocalise">Code et documentation sur GitHub</a>
+  </div>
+  <p class="intro">Connecte-toi des deux côtés (les identifiants sont déjà remplis), puis fais pointer Alice :
+    le tableau de bord se met à jour tout seul. Change ensuite la position pour déclencher une alerte.</p>
+
+  <div class="reglages">
+    <fieldset id="positions">
+      <legend>Position d'Alice</legend>
+      <label><input type="radio" name="position" value="sur_site"><span>Sur le site</span></label>
+      <label><input type="radio" name="position" value="hors_zone"><span>À 540 m du site</span></label>
+      <label><input type="radio" name="position" value="refusee"><span>Localisation refusée</span></label>
+    </fieldset>
+    <button id="reinitialiser" type="button">Recommencer la démo</button>
+  </div>
+
+  <div class="ecrans">
+    <section>
+      <h2>Téléphone de l'employé <small>Alice</small></h2>
+      <iframe id="employe" src="demo/employe.html" title="Page de pointage de l'employé"></iframe>
+    </section>
+    <section>
+      <h2>Administration <small>Admin</small></h2>
+      <iframe id="admin" src="demo/admin.html" title="Tableau de bord d'administration"></iframe>
+    </section>
+  </div>
+
+  <footer>Les deux écrans sont les vraies pages de l'application. Ici, le serveur FastAPI est remplacé par une
+    simulation dans ton navigateur : rien n'est envoyé, ta vraie position n'est jamais demandée, et tous les noms,
+    sites et horaires sont fictifs.</footer>
+</main>
+<script>
+const radios = [...document.querySelectorAll("#positions input")];
+const synchroniser = () => radios.forEach((r) => (r.checked = r.value === demo.position()));
+radios.forEach((r) => r.addEventListener("change", () => demo.choisirPosition(r.value)));
+document.getElementById("reinitialiser").addEventListener("click", () => {
+  demo.reinitialiser();
+  try { sessionStorage.clear(); } catch { /* stockage indisponible */ }
+  synchroniser();
+  for (const id of ["employe", "admin"]) document.getElementById(id).src += "";
+});
+synchroniser();
+</script>
+</body>
+</html>

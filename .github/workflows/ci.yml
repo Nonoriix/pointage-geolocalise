@@ -26,6 +26,8 @@ jobs:
         run: ruff check .
       - name: Tests (pytest)
         run: pytest -q
+      - name: Démo à jour avec les pages de static/
+        run: python scripts/construire-demo.py --verifier
 
   confidentialite:
     name: Aucune donnée personnelle

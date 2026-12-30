@@ -16,7 +16,7 @@
 ![Google Cloud](https://img.shields.io/badge/Google%20Cloud-Compute%20Engine-4285F4?logo=googlecloud&logoColor=white)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-green)
 
-[Démo en images](#-démo-en-images) · [Architecture](#-architecture) · [Compétences](#-compétences-mises-en-œuvre) · [Démarrage](#-démarrage-rapide) · [Déploiement](docs/deploiement.md) · [Sécurité](docs/securite.md) · [Retour d'expérience](docs/retour-experience.md)
+**[Essayer la démo](https://nonoriix.github.io/pointage-geolocalise/)** · [Démo en images](#-démo-en-images) · [Architecture](#-architecture) · [Compétences](#-compétences-mises-en-œuvre) · [Démarrage](#-démarrage-rapide) · [Déploiement](docs/deploiement.md) · [Sécurité](docs/securite.md) · [Retour d'expérience](docs/retour-experience.md)
 
 </div>
 
@@ -31,6 +31,10 @@ Une petite entreprise de nettoyage (une dizaine de salariés, des chantiers chez
 > Projet réalisé pendant ma reconversion vers l'administration systèmes et réseaux, de la première ligne de Python jusqu'à la mise en production. **Toutes les données de ce dépôt sont fictives.**
 
 ## 📸 Démo en images
+
+[![Démo animée : Alice pointe, le tableau de bord se met à jour](docs/images/demo.gif)](https://nonoriix.github.io/pointage-geolocalise/)
+
+**[▶ Essayer la démo interactive](https://nonoriix.github.io/pointage-geolocalise/)** : les vraies pages de l'application, avec une API simulée dans le navigateur. Données fictives, aucun envoi, la vraie position n'est jamais demandée.
 
 <table>
 <tr>
@@ -216,8 +220,8 @@ app/            API FastAPI, règles métier, sécurité, CLI
 static/         pages employé et administration (HTML/CSS/JS sans framework)
 tests/          tests pytest (logique métier et API)
 data.example/   référentiel fictif (employés, sites, adresses)
-scripts/        déploiement rsync, contrôle anti-fuite
-docs/           déploiement, sécurité, RGPD, retour d'expérience
+scripts/        déploiement rsync, contrôle anti-fuite, construction de la démo
+docs/           documentation et démo interactive (GitHub Pages)
 Dockerfile · docker-compose.yml · Caddyfile · Makefile
 ```
 
