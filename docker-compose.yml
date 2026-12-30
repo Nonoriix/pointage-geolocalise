@@ -1,0 +1,39 @@
+services:
+  pointage:
+    build: .
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      DISABLE_DOCS: ${DISABLE_DOCS:-0}
+      FUSEAU: ${FUSEAU:-Europe/Paris}
+    expose:
+      - "8000"            # visible seulement de Caddy, jamais publié sur l'hôte
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAINE: ${DOMAINE:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      pointage:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

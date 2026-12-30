@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12263f">
+<title>Pointage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1><img class="logo" src="logo.svg" alt=""><span>Pointage</span></h1>
+
+<div id="ecran-connexion">
+  <input id="nom" placeholder="Ton prénom" autocomplete="username">
+  <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password">
+  <button id="connecter">Se connecter</button>
+</div>
+
+<div id="ecran-pointage" class="cache">
+  <p>Connecté : <strong id="qui"></strong></p>
+  <select id="site" aria-label="Site"><option value="">Choisir le site</option></select>
+  <button id="arrivee">Arrivée</button>
+  <button id="depart">Départ</button>
+  <p class="aide">La position n'est relevée qu'au moment où tu appuies sur un bouton.</p>
+  <details id="mdp-bloc">
+    <summary>Changer mon mot de passe</summary>
+    <input id="ancien" type="password" placeholder="Mot de passe actuel" autocomplete="current-password">
+    <input id="nouveau" type="password" placeholder="Nouveau mot de passe (8 caractères min.)" autocomplete="new-password">
+    <button id="changer" class="secondaire">Enregistrer le nouveau mot de passe</button>
+  </details>
+  <button id="quitter">Se déconnecter</button>
+</div>
+
+<p id="message" role="status" aria-live="polite"></p>
+
+<script>
+const msg = document.getElementById("message");
+const ecranConnexion = document.getElementById("ecran-connexion");
+const ecranPointage = document.getElementById("ecran-pointage");
+const selSite = document.getElementById("site");
+const boutons = [document.getElementById("arrivee"), document.getElementById("depart")];
+
+let token = sessionStorage.getItem("token");
+
+function afficher(connecte) {
+  ecranConnexion.classList.toggle("cache", connecte);
+  ecranPointage.classList.toggle("cache", !connecte);
+}
+
+function oublier(texte) {
+  sessionStorage.removeItem("token");
+  token = null;
+  afficher(false);
+  msg.textContent = texte || "";
+}
+
+async function appel(url, options = {}) {
+  options.headers = Object.assign({}, options.headers, { "Authorization": "Bearer " + token });
+  const rep = await fetch(url, options);
+  if (rep.status === 401) {
+    oublier("Session expirée, reconnecte-toi.");
+    return null;
+  }
+  return rep;
+}
+
+async function chargerProfil() {
+  const rep = await appel("/moi");
+  if (!rep) return;
+  const moi = await rep.json();
+  if (moi.role === "admin") {
+    sessionStorage.setItem("token_admin", token);
+    window.location.href = "admin.html";
+    return;
+  }
+  selSite.length = 1;
+  for (const s of moi.sites) selSite.add(new Option(s, s));
+  if (moi.sites.length === 1) selSite.value = moi.sites[0];
+  document.getElementById("qui").textContent = moi.nom;
+  afficher(true);
+}
+
+document.getElementById("connecter").addEventListener("click", async () => {
+  const rep = await fetch("/connexion", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      nom: document.getElementById("nom").value.trim(),
+      mot_de_passe: document.getElementById("mdp").value
+    })
+  });
+  const data = await rep.json();
+  if (!rep.ok) {
+    msg.textContent = "Erreur : " + data.detail;
+    return;
+  }
+  token = data.token;
+  sessionStorage.setItem("token", token);
+  document.getElementById("mdp").value = "";
+  msg.textContent = "";
+  chargerProfil();
+});
+
+document.getElementById("mdp").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") document.getElementById("connecter").click();
+});
+
+function obtenirPosition() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude, precision: pos.coords.accuracy }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
+}
+
+const textesPosition = {
+  dans_zone: "position vérifiée",
+  hors_zone: "attention, tu es hors de la zone du site",
+  absente: "position non transmise",
+  site_sans_coordonnees: "site sans coordonnées"
+};
+
+async function pointer(type) {
+  if (!selSite.value) {
+    msg.textContent = "Choisis d'abord le site.";
+    return;
+  }
+  boutons.forEach((b) => (b.disabled = true));
+  msg.textContent = "Localisation en cours...";
+  const pos = await obtenirPosition();
+  let url = "/pointages/" + type + "?site=" + encodeURIComponent(selSite.value);
+  if (pos) url += "&lat=" + pos.lat + "&lon=" + pos.lon + "&precision=" + Math.round(pos.precision);
+  const rep = await appel(url, { method: "POST" });
+  boutons.forEach((b) => (b.disabled = false));
+  if (!rep) return;
+  const data = await rep.json();
+  if (rep.ok) {
+    const quoi = type === "arrivee" ? "Arrivée enregistrée" : "Départ enregistré";
+    const detail = textesPosition[data.statut_position] || data.statut_position;
+    msg.textContent = quoi + " à " + data.heure_locale.slice(11, 16) + " (" + detail + ")";
+  } else {
+    msg.textContent = "Erreur : " + data.detail;
+  }
+}
+
+document.getElementById("arrivee").addEventListener("click", () => pointer("arrivee"));
+document.getElementById("depart").addEventListener("click", () => pointer("depart"));
+
+document.getElementById("changer").addEventListener("click", async () => {
+  const ancien = document.getElementById("ancien").value;
+  const nouveau = document.getElementById("nouveau").value;
+  if (!ancien || !nouveau) {
+    msg.textContent = "Remplis les deux champs.";
+    return;
+  }
+  const rep = await appel("/moi/mot-de-passe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ancien: ancien, nouveau: nouveau })
+  });
+  if (!rep) return;
+  const data = await rep.json();
+  if (rep.ok) {
+    document.getElementById("ancien").value = "";
+    document.getElementById("nouveau").value = "";
+    document.getElementById("mdp-bloc").open = false;
+    msg.textContent = "Mot de passe modifié.";
+  } else {
+    msg.textContent = "Erreur : " + data.detail;
+  }
+});
+
+document.getElementById("quitter").addEventListener("click", async () => {
+  await appel("/deconnexion", { method: "POST" });
+  oublier("Déconnecté.");
+});
+
+if (token) chargerProfil();
+</script>
+</body>
+</html>

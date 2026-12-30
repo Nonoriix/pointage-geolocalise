@@ -1,0 +1,164 @@
+/* Couleurs : tout se règle ici. */
+:root {
+  --encre: #12263f;
+  --bleu: #1d5fa8;
+  --bleu-fonce: #174c87;
+  --fond: #eef2f7;
+  --papier: #ffffff;
+  --trait: #cbd5e1;
+  --alerte: #b3261e;
+  --alerte-fond: #fdecea;
+  --alerte-texte: #8c1d18;
+  --attention: #c27a00;
+  --attention-fond: #fff4db;
+  --attention-texte: #6b4300;
+  --ok: #1e7a46;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--encre);
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 20px;
+  background: var(--encre);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.logo { height: 34px; width: 34px; }
+
+h2 {
+  margin: 32px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--bleu);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+#ecran-connexion, #ecran-pointage, #ecran-admin {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 20px;
+}
+.admin #ecran-admin { max-width: 1060px; }
+
+.cache { display: none !important; }
+
+input, select, button { font: inherit; }
+
+input, select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--papier);
+  color: var(--encre);
+  border: 1px solid var(--trait);
+  border-radius: 6px;
+}
+
+button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bleu);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: var(--bleu-fonce); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--bleu);
+  outline-offset: 2px;
+}
+
+#arrivee, #depart { min-height: 64px; font-size: 1.15rem; }
+#depart { background: var(--encre); }
+#depart:hover { background: #0b1a2c; }
+
+.secondaire, #quitter {
+  min-height: 44px;
+  background: transparent;
+  color: var(--bleu);
+  border: 1px solid var(--trait);
+  font-weight: 500;
+}
+.secondaire:hover, #quitter:hover { background: #e3eaf3; }
+
+#message {
+  width: min(440px, calc(100% - 40px));
+  margin: 0 auto 20px;
+  padding: 14px 16px;
+  background: var(--papier);
+  border-left: 4px solid var(--bleu);
+}
+#message:empty { display: none; }
+.admin #message { width: min(1060px, calc(100% - 40px)); }
+
+details { margin-top: 12px; }
+summary { cursor: pointer; padding: 10px 0; color: var(--bleu); font-weight: 500; }
+
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.admin .barre button, .admin .ligne button {
+  width: auto;
+  margin: 0;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.admin .barre input, .admin .ligne input, .admin .ligne select {
+  display: inline-block;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+}
+.ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 20px; }
+.chiffre { background: var(--papier); border: 1px solid var(--trait); border-radius: 8px; padding: 14px 16px; }
+.chiffre strong { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.chiffre span { color: #4a5b70; font-size: 0.9rem; }
+
+.tableau { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--papier);
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  padding: 9px 12px;
+  text-align: left;
+  border-bottom: 1px solid #d5dde8;
+  font-size: 0.95rem;
+}
+th { background: #e3eaf3; font-weight: 600; white-space: nowrap; }
+tr.alerte td { background: var(--alerte-fond); color: var(--alerte-texte); }
+tr.attention td { background: var(--attention-fond); color: var(--attention-texte); }
+tr.alerte td:first-child { box-shadow: inset 4px 0 0 var(--alerte); }
+tr.attention td:first-child { box-shadow: inset 4px 0 0 var(--attention); }
+
+.aide { color: #4a5b70; font-size: 0.9rem; margin: 6px 0 0; }

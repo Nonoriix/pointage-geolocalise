@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12263f">
+<title>Pointage - Administration</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="admin">
+<h1><img class="logo" src="logo.svg" alt=""><span>Administration</span></h1>
+
+<div id="ecran-connexion">
+  <input id="nom" placeholder="Identifiant" autocomplete="username">
+  <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password">
+  <button id="connecter">Se connecter</button>
+</div>
+
+<div id="ecran-admin" class="cache">
+  <div class="barre">
+    <label>Mois : <input id="mois" type="month"></label>
+    <button id="actualiser">Actualiser</button>
+    <button id="export">Exporter en CSV</button>
+    <button id="quitter">Se déconnecter</button>
+  </div>
+
+  <div class="chiffres">
+    <div class="chiffre"><strong id="k-sur-site">–</strong><span>actuellement sur site</span></div>
+    <div class="chiffre"><strong id="k-heures">–</strong><span>heures sur la période</span></div>
+    <div class="chiffre"><strong id="k-anormales">–</strong><span>durées anormales</span></div>
+    <div class="chiffre"><strong id="k-positions">–</strong><span>positions à vérifier</span></div>
+  </div>
+
+  <h2>Actuellement sur site</h2>
+  <div id="en-cours" class="tableau"></div>
+
+  <h2>Total par employé</h2>
+  <div id="totaux" class="tableau"></div>
+
+  <h2>Détail des passages</h2>
+  <div id="durees" class="tableau"></div>
+
+  <h2>Corriger un pointage</h2>
+  <p class="aide">Pour un départ oublié ou un téléphone sans batterie. La saisie est tracée comme « saisie admin ».</p>
+  <div class="ligne">
+    <select id="c-employe" aria-label="Employé"></select>
+    <select id="c-site" aria-label="Site"></select>
+    <select id="c-type" aria-label="Type">
+      <option value="depart">Départ</option>
+      <option value="arrivee">Arrivée</option>
+    </select>
+    <input id="c-heure" type="datetime-local" aria-label="Heure">
+    <button id="c-enregistrer">Enregistrer</button>
+  </div>
+</div>
+
+<p id="message" role="status" aria-live="polite"></p>
+
+<script>
+const msg = document.getElementById("message");
+let token = sessionStorage.getItem("token_admin");
+let referentiel = {};
+
+function afficher(connecte) {
+  document.getElementById("ecran-connexion").classList.toggle("cache", connecte);
+  document.getElementById("ecran-admin").classList.toggle("cache", !connecte);
+}
+
+function oublier(texte) {
+  sessionStorage.removeItem("token_admin");
+  sessionStorage.removeItem("token");
+  token = null;
+  afficher(false);
+  msg.textContent = texte || "";
+}
+
+async function appel(url, options = {}) {
+  options.headers = Object.assign({}, options.headers, { "Authorization": "Bearer " + token });
+  const rep = await fetch(url, options);
+  if (rep.status === 401) { oublier("Session expirée, reconnecte-toi."); return null; }
+  if (rep.status === 403) { oublier("Ce compte n'a pas accès à l'administration."); return null; }
+  return rep;
+}
+
+function remplir(id, entetes, lignes, classes, vide) {
+  const zone = document.getElementById(id);
+  zone.replaceChildren();
+  if (lignes.length === 0) { zone.textContent = vide; return; }
+  const t = document.createElement("table");
+  const tete = t.createTHead().insertRow();
+  for (const e of entetes) {
+    const th = document.createElement("th");
+    th.textContent = e;
+    tete.appendChild(th);
+  }
+  const corps = t.createTBody();
+  lignes.forEach((ligne, i) => {
+    const tr = corps.insertRow();
+    if (classes[i]) tr.className = classes[i];
+    for (const c of ligne) tr.insertCell().textContent = c;  // textContent : pas d'injection HTML
+  });
+  zone.appendChild(t);
+}
+
+const LIBELLES = {
+  dans_zone: "OK",
+  hors_zone: "hors zone",
+  absente: "non transmise",
+  site_sans_coordonnees: "site sans coordonnées",
+  saisie_admin: "saisie admin"
+};
+
+function libellePosition(statut, distance) {
+  const texte = LIBELLES[statut] || statut || "inconnue";
+  return statut === "hors_zone" && distance != null ? texte + " (" + distance + " m)" : texte;
+}
+
+function duree(minutes) {
+  const h = Math.floor(minutes / 60);
+  return h + "h" + String(Math.round(minutes % 60)).padStart(2, "0");
+}
+
+const date = (iso) => iso.replace("T", " ").slice(0, 16);
+
+async function charger() {
+  const [r1, r2] = [await appel("/admin/en-cours"), await appel("/admin/durees")];
+  if (!r1 || !r2) return;
+  const enCours = await r1.json();
+  let durees = await r2.json();
+  const mois = document.getElementById("mois").value;
+  if (mois) durees = durees.filter((d) => d.debut_local.startsWith(mois));
+
+  const maintenant = Date.now();
+  remplir(
+    "en-cours",
+    ["Employé", "Site", "Depuis", "Position"],
+    enCours.map((p) => [p.employe, p.site, date(p.depuis_local), libellePosition(p.statut_position, p.distance_m)]),
+    enCours.map((p) =>
+      maintenant - new Date(p.depuis).getTime() > 12 * 3600 * 1000 ? "alerte"
+        : (p.statut_position !== "dans_zone" ? "attention" : "")),
+    "Personne n'est en cours de service."
+  );
+
+  const totaux = {};
+  for (const d of durees) {
+    const t = (totaux[d.employe] ||= { minutes: 0, anormales: 0, passages: 0 });
+    t.passages += 1;
+    if (d.a_verifier) t.anormales += 1; else t.minutes += d.minutes;
+  }
+  const noms = Object.keys(totaux).sort();
+  remplir(
+    "totaux",
+    ["Employé", "Passages", "Heures (hors durées anormales)", "Durées à vérifier"],
+    noms.map((n) => [n, totaux[n].passages, duree(totaux[n].minutes), totaux[n].anormales]),
+    noms.map((n) => (totaux[n].anormales > 0 ? "attention" : "")),
+    "Aucun passage pour cette période."
+  );
+
+  remplir(
+    "durees",
+    ["Employé", "Site", "Début", "Fin", "Durée", "Alertes"],
+    durees.map((d) => {
+      const alertes = [];
+      if (d.a_verifier) alertes.push("Durée anormale");
+      if (!d.position_ok) alertes.push("Arrivée " + libellePosition(d.statut_debut, d.distance_debut)
+        + ", départ " + libellePosition(d.statut_fin, d.distance_fin));
+      return [d.employe, d.site, date(d.debut_local), date(d.fin_local), duree(d.minutes), alertes.join(" · ")];
+    }),
+    durees.map((d) => (d.a_verifier ? "alerte" : (!d.position_ok ? "attention" : ""))),
+    "Aucun passage pour cette période."
+  );
+
+  document.getElementById("k-sur-site").textContent = enCours.length;
+  document.getElementById("k-heures").textContent =
+    duree(durees.filter((d) => !d.a_verifier).reduce((s, d) => s + d.minutes, 0));
+  document.getElementById("k-anormales").textContent = durees.filter((d) => d.a_verifier).length;
+  document.getElementById("k-positions").textContent = durees.filter((d) => !d.position_ok).length;
+  msg.textContent = "";
+}
+
+async function chargerReferentiel() {
+  const rep = await appel("/admin/referentiel");
+  if (!rep) return;
+  referentiel = await rep.json();
+  const selEmp = document.getElementById("c-employe");
+  selEmp.replaceChildren(...Object.keys(referentiel).sort().map((n) => new Option(n, n)));
+  majSites();
+}
+
+function majSites() {
+  const sites = referentiel[document.getElementById("c-employe").value] || [];
+  document.getElementById("c-site").replaceChildren(...sites.map((s) => new Option(s, s)));
+}
+
+async function demarrer() {
+  afficher(true);
+  await chargerReferentiel();
+  await charger();
+}
+
+document.getElementById("connecter").addEventListener("click", async () => {
+  const rep = await fetch("/connexion", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nom: document.getElementById("nom").value.trim(), mot_de_passe: document.getElementById("mdp").value })
+  });
+  const data = await rep.json();
+  if (!rep.ok) { msg.textContent = "Erreur : " + data.detail; return; }
+  if (data.role !== "admin") { msg.textContent = "Ce compte n'a pas accès à l'administration."; return; }
+  token = data.token;
+  sessionStorage.setItem("token_admin", token);
+  document.getElementById("mdp").value = "";
+  demarrer();
+});
+
+document.getElementById("c-employe").addEventListener("change", majSites);
+document.getElementById("c-enregistrer").addEventListener("click", async () => {
+  const heure = document.getElementById("c-heure").value;
+  if (!heure) { msg.textContent = "Indique l'heure du pointage."; return; }
+  const rep = await appel("/admin/pointages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      employe: document.getElementById("c-employe").value,
+      site: document.getElementById("c-site").value,
+      type: document.getElementById("c-type").value,
+      heure_locale: heure
+    })
+  });
+  if (!rep) return;
+  const data = await rep.json();
+  msg.textContent = rep.ok ? "Pointage ajouté : " + data.employe + ", " + date(data.heure_locale) : "Erreur : " + data.detail;
+  if (rep.ok) charger();
+});
+
+document.getElementById("actualiser").addEventListener("click", charger);
+document.getElementById("mois").addEventListener("change", charger);
+document.getElementById("quitter").addEventListener("click", async () => {
+  await appel("/deconnexion", { method: "POST" });
+  oublier("Déconnecté.");
+});
+
+document.getElementById("export").addEventListener("click", async () => {
+  const mois = document.getElementById("mois").value;
+  const rep = await appel("/admin/export.csv" + (mois ? "?mois=" + mois : ""));
+  if (!rep) return;
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(await rep.blob());
+  lien.download = "heures-" + (mois || "toutes") + ".csv";
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  URL.revokeObjectURL(lien.href);
+});
+
+if (token) demarrer();
+</script>
+</body>
+</html>

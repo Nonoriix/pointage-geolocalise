@@ -1,0 +1,14 @@
+{
+  "name": "Pointage",
+  "short_name": "Pointage",
+  "description": "Pointage arrivée / départ avec vérification de la position",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#eef2f7",
+  "theme_color": "#12263f",
+  "lang": "fr",
+  "icons": [
+    { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

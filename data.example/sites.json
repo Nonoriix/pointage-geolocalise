@@ -1,0 +1,5 @@
+{
+  "Site Hôtel de Ville": {"lat": 48.856614, "lon": 2.352222, "rayon_m": 100},
+  "Site Concorde": {"lat": 48.865633, "lon": 2.321236, "rayon_m": 100},
+  "Site Bastille": {"lat": 48.853082, "lon": 2.369002, "rayon_m": 150}
+}

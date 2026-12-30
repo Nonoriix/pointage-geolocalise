@@ -1,0 +1,20 @@
+[project]
+name = "pointage-geolocalise"
+version = "1.0.0"
+description = "Pointage arrivée / départ avec vérification de position — lab d'administration systèmes"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "S", "UP"]
+ignore = ["S101", "S608", "S310", "B008", "UP017", "UP045"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
